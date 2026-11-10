@@ -11,7 +11,8 @@ export default function Footer({
   const [subscribed, setSubscribed] = useState(false);
   const isAdmin =
     customer?.role === 'admin' ||
-    customer?.email?.toLowerCase() === 'admin@patasartesanatos.com';
+    customer?.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+    customer?.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
 
   const handleSubscribe = (e) => {
     e.preventDefault();

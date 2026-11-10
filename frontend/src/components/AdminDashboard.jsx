@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   AlertCircle,
   ExternalLink,
+  Lock,
 } from 'lucide-react';
 import {
   fetchAdminOrders,
@@ -84,9 +85,9 @@ export default function AdminDashboard({
     ? { token: customer.adminToken || customer.token || '', email: customer.email }
     : null;
 
-  const loadOrders = useCallback(async () => {
+  const loadOrders = useCallback(async (isSilent = false) => {
     if (!authObj) return;
-    setLoadingOrders(true);
+    if (!isSilent) setLoadingOrders(true);
     setOrdersError(null);
     try {
       const data = await fetchAdminOrders(authObj);
@@ -94,13 +95,13 @@ export default function AdminDashboard({
     } catch (err) {
       setOrdersError(err.message || 'Erro ao carregar pedidos.');
     } finally {
-      setLoadingOrders(false);
+      if (!isSilent) setLoadingOrders(false);
     }
   }, [customer]);
 
-  const loadUsers = useCallback(async () => {
+  const loadUsers = useCallback(async (isSilent = false) => {
     if (!authObj) return;
-    setLoadingUsers(true);
+    if (!isSilent) setLoadingUsers(true);
     setUsersError(null);
     try {
       const data = await fetchAdminUsers(authObj);
@@ -108,19 +109,23 @@ export default function AdminDashboard({
     } catch (err) {
       setUsersError(err.message || 'Erro ao carregar usuários.');
     } finally {
-      setLoadingUsers(false);
+      if (!isSilent) setLoadingUsers(false);
     }
   }, [customer]);
 
   useEffect(() => {
-    loadOrders();
-    loadUsers();
-    // Auto-refresh periódico para buscar novos pedidos imediatamente do PostgreSQL
+    loadOrders(false);
+    loadUsers(false);
+    // Auto-refresh periódico em tempo real (4 segundos) para sincronizar pedidos, clientes e produtos
     const timer = setInterval(() => {
-      loadOrders();
-    }, 8000);
+      loadOrders(true);
+      loadUsers(true);
+      if (onProductsUpdated) {
+        onProductsUpdated();
+      }
+    }, 4000);
     return () => clearInterval(timer);
-  }, [loadOrders, loadUsers]);
+  }, [loadOrders, loadUsers, onProductsUpdated]);
 
   const handleStatusChange = async (orderId, newStatus) => {
     setStatusUpdatingId(orderId);
@@ -141,8 +146,11 @@ export default function AdminDashboard({
   };
 
   const handleDeleteUser = async (userId, userEmail) => {
-    if (userEmail?.toLowerCase() === 'admin@patasartesanatos.com') {
-      alert('O administrador padrão não pode ser excluído.');
+    if (
+      userEmail?.toLowerCase() === 'admin@patasartesanatos.com' ||
+      userEmail?.toLowerCase() === 'nelson.alves@ifsp.edu.br'
+    ) {
+      alert('Contas de administrador não podem ser excluídas.');
       return;
     }
     if (!window.confirm(`Tem certeza que deseja excluir o usuário ${userEmail}?`)) {
@@ -595,7 +603,7 @@ export default function AdminDashboard({
                     <th className="py-3 px-3">Nome</th>
                     <th className="py-3 px-3">E-mail</th>
                     <th className="py-3 px-3">Role</th>
-                    <th className="py-3 px-3">CPF</th>
+                    <th className="py-3 px-3">CPF (Criptografado)</th>
                     <th className="py-3 px-3">Cidade / UF</th>
                     <th className="py-3 px-3">Telefone</th>
                     <th className="py-3 px-3 text-right">Ação</th>
@@ -610,7 +618,9 @@ export default function AdminDashboard({
                     </tr>
                   ) : (
                     filteredUsers.map((u) => {
-                      const isDefaultAdmin = u.email?.toLowerCase() === 'admin@patasartesanatos.com';
+                      const isDefaultAdmin =
+                        u.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+                        u.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
                       return (
                         <tr key={u.id} className="hover:bg-cream-50/60 transition-colors">
                           <td className="py-3 px-3 font-semibold text-charcoal">{u.name}</td>
@@ -626,7 +636,19 @@ export default function AdminDashboard({
                               {u.role || (isDefaultAdmin ? 'admin' : 'customer')}
                             </span>
                           </td>
-                          <td className="py-3 px-3 font-mono text-[11px] text-charcoal-muted">{u.cpf || '—'}</td>
+                          <td className="py-3 px-3 font-mono text-[11px] text-charcoal-muted">
+                            {u.cpf && u.cpf !== '—' ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-mono font-semibold"
+                                title={u.cpf}
+                              >
+                                <Lock className="w-3 h-3 text-amber-600 flex-shrink-0" />
+                                <span className="truncate max-w-[140px] sm:max-w-[200px]">{u.cpf}</span>
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
                           <td className="py-3 px-3 text-charcoal">
                             {u.city ? `${u.city} - ${u.state}` : '—'}
                           </td>

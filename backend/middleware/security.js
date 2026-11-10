@@ -22,8 +22,13 @@ export function isAllowedOrigin(origin) {
   if (!origin) return true;
   const clean = origin.trim().replace(/\/+$/, '');
   if (allowedOriginsSet.has(clean)) return true;
-  // Permite localhost / 127.0.0.1 em qualquer porta local em ambiente de desenvolvimento/testes
-  if (!config.isProduction && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(clean)) {
+  // Permite localhost / 127.0.0.1 ou IPs de rede local privada (RFC 1918) em qualquer porta em ambiente dev
+  if (
+    !config.isProduction &&
+    /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/i.test(
+      clean
+    )
+  ) {
     return true;
   }
   return false;

@@ -2,7 +2,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { config } from './config/env.js';
 import { initDatabase, getPublicDatabaseStatus } from './config/database.js';
-import { startAutoCustomerScheduler } from './services/autoCustomerScheduler.js';
+import { startAutoActivityScheduler } from './services/autoActivityScheduler.js';
 import {
   securityHeaders,
   corsMiddleware,
@@ -77,9 +77,9 @@ app.use(errorHandler);
 // Inicializa o PostgreSQL e sobe o servidor
 initDatabase()
   .then(() => {
-    startAutoCustomerScheduler();
-    app.listen(config.port, () => {
-      console.log(`🐾 Servidor Backend Miau & Ponto rodando em http://localhost:${config.port}`);
+    startAutoActivityScheduler();
+    app.listen(config.port, config.host, () => {
+      console.log(`🐾 Servidor Backend Miau & Ponto rodando em http://${config.host}:${config.port}`);
     });
   })
   .catch((err) => {

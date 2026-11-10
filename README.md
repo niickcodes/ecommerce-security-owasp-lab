@@ -28,6 +28,7 @@ patas-artesanatos/
 * **IDOR / BOLA (A01):** Tokens de sessão validados diretamente no backend.
 * **XSS & Clickjacking (A03/A05):** Cabeçalhos HTTP de segurança (CSP & X-Frame-Options).
 * **CSRF / CORS:** Configurações restritas para o ambiente local.
+* **Automação Periódica Segura (5 min):** Agendador a cada 5 minutos que cadastra de forma aleatória e estocástica 2 produtos artesanais, 2 transações auditadas (pedidos e pagamentos PIX/Cartão) e 2 clientes no PostgreSQL (sem expor dados sensíveis de cartão ou senhas em texto puro).
 
 ---
 

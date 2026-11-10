@@ -357,7 +357,8 @@ export default function CustomerModal({
 
       const isAdmin =
         data.customer?.role === 'admin' ||
-        data.customer?.email?.toLowerCase() === 'admin@patasartesanatos.com';
+        data.customer?.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+        data.customer?.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
 
       if (isAdmin) {
         onClose();

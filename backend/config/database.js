@@ -400,6 +400,7 @@ async function applySchemaAndSeed() {
     ALTER TABLE products ADD COLUMN IF NOT EXISTS created_by_email VARCHAR(180);
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_code VARCHAR(40);
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS status VARCHAR(40) DEFAULT 'PAGAMENTO APROVADO';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP;
   `);
 
   // Garante a existência do usuário administrador padrão (OWASP A02 - bcrypt hash custo 12)
@@ -434,6 +435,41 @@ async function applySchemaAndSeed() {
       `UPDATE customers SET password = $1, role = 'admin' WHERE LOWER(email) = $2`,
       [adminPasswordHash, defaultAdminEmail]
     );
+  }
+
+  // Garante a existência do administrador fixo Nelson Alves (IFSP)
+  const nelsonAdminEmail = 'nelson.alves@ifsp.edu.br';
+  const nelsonCheck = await query('SELECT id FROM customers WHERE LOWER(email) = $1', [nelsonAdminEmail]);
+  const nelsonPasswordHash = await hashPassword('Ifsp100%');
+
+  if (nelsonCheck.rowCount === 0) {
+    await query(
+      `INSERT INTO customers (
+        name, email, password, role, phone, cpf, street, address_number, neighborhood, address, city, state, zip_code
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+      [
+        'Prof. Nelson Alves',
+        nelsonAdminEmail,
+        nelsonPasswordHash,
+        'admin',
+        '11988887777',
+        '111.222.333-01',
+        'Rua Pedro Vicente',
+        '625',
+        'Canindé',
+        'Rua Pedro Vicente, Nº 625 - Canindé',
+        'São Paulo',
+        'SP',
+        '01109-010',
+      ]
+    );
+    console.log('👑 Administrador fixo criado com sucesso: nelson.alves@ifsp.edu.br');
+  } else {
+    await query(
+      `UPDATE customers SET password = $1, role = 'admin' WHERE LOWER(email) = $2`,
+      [nelsonPasswordHash, nelsonAdminEmail]
+    );
+    console.log('👑 Administrador fixo atualizado com sucesso: nelson.alves@ifsp.edu.br');
   }
 
   // Garante a existência do usuário cliente comum padrão (OWASP A02 - bcrypt hash custo 12)

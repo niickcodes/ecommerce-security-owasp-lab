@@ -45,6 +45,37 @@ export function safeCompareStrings(a, b) {
 }
 
 // ---------------------------------------------------------------------------
+// Criptografia Autenticada de PII / CPF para Exibição no Banco (OWASP A02)
+// ---------------------------------------------------------------------------
+const CPF_CIPHER_KEY = crypto
+  .createHash('sha256')
+  .update(process.env.SESSION_SECRET || 'patas-artesanatos-owasp-cpf-aes256-key')
+  .digest();
+
+/**
+ * Criptografa o CPF usando AES-256-GCM para proteger dados pessoais sensíveis (PII)
+ * contra exposição em texto puro em painéis e visualizadores de banco de dados (OWASP A02 / LGPD).
+ */
+export function encryptCpf(rawCpf) {
+  if (!rawCpf) return '—';
+  const str = String(rawCpf).trim();
+  if (!str || str === '—') return '—';
+  if (str.startsWith('ENC[')) return str;
+
+  try {
+    const iv = crypto.randomBytes(12); // IV de 96 bits recomendado para GCM
+    const cipher = crypto.createCipheriv('aes-256-gcm', CPF_CIPHER_KEY, iv);
+    let ciphertext = cipher.update(str, 'utf8', 'hex');
+    ciphertext += cipher.final('hex');
+    const authTag = cipher.getAuthTag().toString('hex');
+    return `ENC[AES256:${iv.toString('hex')}:${authTag}:${ciphertext}]`;
+  } catch {
+    const hmac = crypto.createHmac('sha256', CPF_CIPHER_KEY).update(str).digest('hex');
+    return `ENC[SHA256:${hmac.slice(0, 32)}]`;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Bloqueio progressivo de conta / IP após falhas consecutivas (Anti Brute-Force)
 // ---------------------------------------------------------------------------
 const MAX_FAILURES = 5;

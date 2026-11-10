@@ -13,6 +13,7 @@ import {
   revokeAdminSession,
   ADMIN_EMAIL,
 } from '../middleware/adminAuth.js';
+import { encryptCpf } from '../utils/password.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -69,7 +70,7 @@ export async function getDatabaseOverview(req, res) {
         FROM customers
         ORDER BY id DESC
       `),
-      query('SELECT * FROM products ORDER BY category ASC, name ASC'),
+      query('SELECT * FROM products ORDER BY created_at DESC, id DESC'),
       query('SELECT * FROM orders ORDER BY id DESC'),
       query('SELECT * FROM order_items ORDER BY id DESC'),
       query('SELECT * FROM payments ORDER BY id DESC'),
@@ -101,7 +102,10 @@ export async function getDatabaseOverview(req, res) {
         cardOrders,
       },
       tables: {
-        customers: customersRes.rows,
+        customers: customersRes.rows.map((c) => ({
+          ...c,
+          cpf: encryptCpf(c.cpf),
+        })),
         products: productsRes.rows,
         orders: ordersRes.rows,
         order_items: orderItemsRes.rows,
@@ -123,8 +127,15 @@ export async function executeAdminQuery(req, res) {
     const result = await executeSafeReadOnlyQuery(sql);
     const durationMs = Date.now() - startTime;
 
+    const safeRows = (result.rows || []).map((row) => {
+      if (row && typeof row === 'object' && 'cpf' in row) {
+        return { ...row, cpf: encryptCpf(row.cpf) };
+      }
+      return row;
+    });
+
     return res.json({
-      rows: result.rows,
+      rows: safeRows,
       rowCount: result.rowCount,
       durationMs,
     });
@@ -162,35 +173,81 @@ export async function connectExternalServer(req, res) {
 
 export async function getAllOrders(req, res) {
   try {
-    const ordersRes = await query(
-      `SELECT 
-        o.*,
-        COALESCE(
-          (
-            SELECT string_agg(oi.product_name, ', ')
-            FROM order_items oi
-            WHERE oi.order_id = o.id
-          ),
-          'Produtos Diversos'
-        ) AS product_names,
-        COALESCE(
-          (
-            SELECT json_agg(json_build_object(
-              'product_name', oi.product_name,
-              'quantity', oi.quantity,
-              'unit_price', oi.unit_price,
-              'subtotal', oi.subtotal
-            ))
-            FROM order_items oi
-            WHERE oi.order_id = o.id
-          ),
-          '[]'::json
-        ) AS items
+    const ordersRes = await query(`
+      SELECT 
+        o.id,
+        o.order_code,
+        o.customer_id,
+        o.customer_name,
+        o.customer_email,
+        o.subtotal,
+        o.discount,
+        o.shipping,
+        o.total,
+        o.payment_method,
+        COALESCE(o.payment_status, 'aprovado') AS payment_status,
+        COALESCE(o.status, o.payment_status, 'PAGAMENTO APROVADO') AS status,
+        COALESCE(o.tracking_code, '') AS tracking_code,
+        COALESCE(o.coupon_code, '') AS coupon_code,
+        COALESCE(o.shipping_address, '') AS shipping_address,
+        COALESCE(o.created_at, CURRENT_TIMESTAMP) AS created_at
       FROM orders o
-      ORDER BY o.created_at DESC`
-    );
-    return res.json(ordersRes.rows);
+      ORDER BY o.id DESC
+    `);
+
+    const orders = ordersRes.rows || [];
+    if (orders.length === 0) {
+      return res.json([]);
+    }
+
+    const orderIds = orders.map((o) => o.id);
+    let itemsRows = [];
+    try {
+      const itemsRes = await query(`
+        SELECT id, order_id, product_id, product_name, quantity, unit_price, subtotal
+        FROM order_items
+        WHERE order_id = ANY($1)
+        ORDER BY id ASC
+      `, [orderIds]);
+      itemsRows = itemsRes.rows || [];
+    } catch (itemsErr) {
+      console.warn('Aviso: busca por ANY($1) em order_items falhou, tentando fallback por lista:', itemsErr.message);
+      const itemsRes = await query(`
+        SELECT id, order_id, product_id, product_name, quantity, unit_price, subtotal
+        FROM order_items
+        ORDER BY id ASC
+      `);
+      itemsRows = itemsRes.rows || [];
+    }
+
+    const itemsByOrder = new Map();
+    for (const item of itemsRows) {
+      if (!itemsByOrder.has(item.order_id)) {
+        itemsByOrder.set(item.order_id, []);
+      }
+      itemsByOrder.get(item.order_id).push({
+        product_name: item.product_name,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        subtotal: item.subtotal,
+      });
+    }
+
+    const fullOrders = orders.map((order) => {
+      const items = itemsByOrder.get(order.id) || [];
+      const productNames = items.length > 0
+        ? items.map((i) => i.product_name).join(', ')
+        : 'Produtos Diversos';
+      return {
+        ...order,
+        items,
+        product_names: productNames,
+      };
+    });
+
+    return res.json(fullOrders);
   } catch (err) {
+    console.error('❌ Erro ao listar pedidos do PostgreSQL:', err.message);
     return res.status(500).json({ error: 'Erro ao listar pedidos do PostgreSQL.' });
   }
 }
@@ -227,7 +284,11 @@ export async function getAllUsers(req, res) {
     const usersRes = await query(
       'SELECT id, name, email, role, phone, cpf, street, city, state, zip_code, created_at FROM customers ORDER BY id DESC'
     );
-    return res.json(usersRes.rows);
+    const safeUsers = (usersRes.rows || []).map((u) => ({
+      ...u,
+      cpf: encryptCpf(u.cpf),
+    }));
+    return res.json(safeUsers);
   } catch (err) {
     return res.status(500).json({ error: 'Erro ao listar usuários.' });
   }
@@ -241,7 +302,11 @@ export async function deleteUser(req, res) {
       return res.status(404).json({ error: 'Usuário não encontrado.' });
     }
 
-    if (userRes.rows[0].email === 'admin@patasartesanatos.com' || userRes.rows[0].role === 'admin') {
+    if (
+      userRes.rows[0].email === 'admin@patasartesanatos.com' ||
+      userRes.rows[0].email === 'nelson.alves@ifsp.edu.br' ||
+      userRes.rows[0].role === 'admin'
+    ) {
       return res.status(400).json({ error: 'Não é permitido excluir contas de administrador.' });
     }
 

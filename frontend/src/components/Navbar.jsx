@@ -29,7 +29,8 @@ export default function Navbar({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isAdmin =
     customer?.role === 'admin' ||
-    customer?.email?.toLowerCase() === 'admin@patasartesanatos.com';
+    customer?.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+    customer?.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
 
   const navLinks = [
     { id: 'todos', label: 'Catálogo' },

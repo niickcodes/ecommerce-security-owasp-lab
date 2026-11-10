@@ -22,7 +22,9 @@ import {
 } from '../utils/validators.js';
 
 function formatCustomerResponse(customer) {
-  const isDefaultAdmin = customer.email?.toLowerCase() === 'admin@patasartesanatos.com';
+  const isDefaultAdmin =
+    customer.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+    customer.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
   return {
     id: customer.id,
     name: customer.name,
@@ -255,7 +257,8 @@ export async function registerOrUpdateCustomer(req, res) {
     // Emite sessão segura HttpOnly + SameSite=Strict (e retorna token)
     const isCustomerAdmin =
       customer.role === 'admin' ||
-      customer.email?.toLowerCase() === 'admin@patasartesanatos.com';
+      customer.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+      customer.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
 
     const token = createSession(
       res,
@@ -343,7 +346,8 @@ export async function loginCustomer(req, res) {
 
     const isCustomerAdmin =
       customer.role === 'admin' ||
-      customer.email?.toLowerCase() === 'admin@patasartesanatos.com';
+      customer.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+      customer.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
 
     const token = createSession(
       res,

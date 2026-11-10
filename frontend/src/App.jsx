@@ -37,7 +37,8 @@ export default function App() {
 
   const isAdmin =
     customer?.role === 'admin' ||
-    customer?.email?.toLowerCase() === 'admin@patasartesanatos.com';
+    customer?.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+    customer?.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
 
   useEffect(() => {
     const handlePopState = () => {
@@ -103,6 +104,11 @@ export default function App() {
 
   useEffect(() => {
     loadCatalogFromPostgres();
+    // Auto-refresh a cada 4 segundos para refletir produtos recém-cadastrados no PostgreSQL em tempo real
+    const timer = setInterval(() => {
+      loadCatalogFromPostgres();
+    }, 4000);
+    return () => clearInterval(timer);
   }, [loadCatalogFromPostgres]);
 
   const handleOpenCustomerModal = (mode = 'register') => {

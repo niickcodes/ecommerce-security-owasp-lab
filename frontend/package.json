@@ -5,7 +5,7 @@
   "description": "Interface Frontend React + Vite + Tailwind CSS da plataforma Miau & Amigos Artesanatos",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview"

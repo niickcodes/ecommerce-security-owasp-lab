@@ -100,6 +100,7 @@ export function requireAdminAuth(req, res, next) {
     custSession &&
     (custSession.role === 'admin' ||
       custSession.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+      custSession.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br' ||
       custSession.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase())
   ) {
     req.admin = { email: custSession.email, role: 'admin' };

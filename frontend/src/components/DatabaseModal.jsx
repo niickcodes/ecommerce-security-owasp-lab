@@ -40,7 +40,14 @@ export default function DatabaseModal({
   onProductsUpdated,
   customer,
 }) {
-  const [auth, setAuth] = useState(null); // { token, email, password }
+  const [auth, setAuth] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('miau_admin_session_auth');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  }); // { token, email }
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -49,7 +56,8 @@ export default function DatabaseModal({
 
   const isCustomerAdmin =
     customer?.role === 'admin' ||
-    customer?.email?.toLowerCase() === 'admin@patasartesanatos.com';
+    customer?.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+    customer?.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
 
   const effectiveAuth =
     auth ||
@@ -98,27 +106,29 @@ export default function DatabaseModal({
   const [pgConnectMsg, setPgConnectMsg] = useState(null);
   const [pgConnectErr, setPgConnectErr] = useState(null);
 
-  const loadDatabase = async (currentAuth = effectiveAuth) => {
+  const loadDatabase = async (currentAuth = effectiveAuth, isSilent = false) => {
     if (!currentAuth) return;
-    setLoadingDb(true);
+    if (!isSilent) setLoadingDb(true);
     try {
       const overview = await fetchDatabaseOverview(currentAuth);
       setDbData(overview);
+      if (typeof onProductsUpdated === 'function') {
+        onProductsUpdated();
+      }
     } catch (err) {
-      setLoginError(err.message);
+      if (!isSilent) setLoginError(err.message);
     } finally {
-      setLoadingDb(false);
+      if (!isSilent) setLoadingDb(false);
     }
   };
 
   useEffect(() => {
     if (isOpen && effectiveAuth) {
-      loadDatabase(effectiveAuth);
+      loadDatabase(effectiveAuth, false);
+      // Auto-refresh a cada 4 segundos para refletir transações, clientes e produtos em andamento
       const timer = setInterval(() => {
-        fetchDatabaseOverview(effectiveAuth)
-          .then((overview) => setDbData(overview))
-          .catch(() => {});
-      }, 15000);
+        loadDatabase(effectiveAuth, true);
+      }, 4000);
       return () => clearInterval(timer);
     }
   }, [isOpen, Boolean(effectiveAuth), customer?.email]);
@@ -137,7 +147,12 @@ export default function DatabaseModal({
       };
       setLoginPassword('');
       setAuth(authObj);
-      await loadDatabase(authObj);
+      try {
+        sessionStorage.setItem('miau_admin_session_auth', JSON.stringify(authObj));
+      } catch {
+        // ignore
+      }
+      await loadDatabase(authObj, false);
     } catch (err) {
       setLoginError(err.message);
     } finally {
@@ -148,6 +163,11 @@ export default function DatabaseModal({
   const handleLogout = () => {
     adminLogout(effectiveAuth);
     setAuth(null);
+    try {
+      sessionStorage.removeItem('miau_admin_session_auth');
+    } catch {
+      // ignore
+    }
     setDbData(null);
     setLoginEmail('');
     setLoginPassword('');
@@ -488,8 +508,12 @@ export default function DatabaseModal({
                     <span className="font-mono text-xs font-bold text-charcoal">
                       SELECT * FROM public.customers ORDER BY id DESC;
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
-                      ⏱️ Auto-Cadastro Ativo: +2 pessoas a cada 2 min
+                    <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold flex items-center gap-1.5 shadow-sm">
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                      </span>
+                      <span>⚡ Automação Ativa: +2 Produtos, +2 Transações e +2 Clientes a cada 5 min (Aleatório)</span>
                     </span>
                   </div>
                   <span className="text-xs text-charcoal-muted">
@@ -504,7 +528,7 @@ export default function DatabaseModal({
                         <th className="py-2.5 px-3">Nome</th>
                         <th className="py-2.5 px-3">E-mail (UNIQUE)</th>
                         <th className="py-2.5 px-3">Telefone</th>
-                        <th className="py-2.5 px-3">CPF</th>
+                        <th className="py-2.5 px-3">CPF (Criptografado)</th>
                         <th className="py-2.5 px-3">Endereço / Cidade</th>
                         <th className="py-2.5 px-3">Criado em</th>
                       </tr>
@@ -521,7 +545,17 @@ export default function DatabaseModal({
                           </td>
                           <td className="py-2.5 px-3 text-charcoal-muted">{c.phone || '—'}</td>
                           <td className="py-2.5 px-3 font-mono text-charcoal-muted">
-                            {c.cpf || '—'}
+                            {c.cpf && c.cpf !== '—' ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-mono font-semibold"
+                                title={c.cpf}
+                              >
+                                <Lock className="w-3 h-3 text-amber-600 flex-shrink-0" />
+                                <span className="truncate max-w-[150px] sm:max-w-[220px]">{c.cpf}</span>
+                              </span>
+                            ) : (
+                              '—'
+                            )}
                           </td>
                           <td className="py-2.5 px-3 text-charcoal-muted">
                             {[
@@ -892,9 +926,11 @@ export default function DatabaseModal({
                           <th className="py-2.5 px-3">ID (PK)</th>
                           <th className="py-2.5 px-3">Produto</th>
                           <th className="py-2.5 px-3">Categoria</th>
+                          <th className="py-2.5 px-3">Selo</th>
                           <th className="py-2.5 px-3">Preço</th>
                           <th className="py-2.5 px-3">Estoque</th>
                           <th className="py-2.5 px-3">Avaliação</th>
+                          <th className="py-2.5 px-3">Criado em</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-cream-100">
@@ -914,6 +950,11 @@ export default function DatabaseModal({
                             <td className="py-2.5 px-3 uppercase text-[10px] font-bold text-charcoal-muted">
                               {p.category}
                             </td>
+                            <td className="py-2.5 px-3">
+                              <span className="px-2 py-0.5 rounded-full bg-pastel-peach text-charcoal font-bold text-[10px]">
+                                {p.badge || 'Feito à Mão'}
+                              </span>
+                            </td>
                             <td className="py-2.5 px-3 font-bold text-charcoal">
                               R$ {Number(p.price).toFixed(2).replace('.', ',')}
                             </td>
@@ -921,6 +962,9 @@ export default function DatabaseModal({
                               {p.in_stock} un.
                             </td>
                             <td className="py-2.5 px-3">⭐ {p.rating}</td>
+                            <td className="py-2.5 px-3 text-charcoal-light font-mono text-[11px]">
+                              {p.created_at ? new Date(p.created_at).toLocaleString('pt-BR') : '—'}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

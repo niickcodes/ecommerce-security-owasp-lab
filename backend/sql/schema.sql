@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS orders (
   total NUMERIC(10, 2) NOT NULL CHECK (total >= 0),
   payment_method VARCHAR(30) NOT NULL CHECK (payment_method IN ('pix', 'credit_card')),
   payment_status VARCHAR(30) NOT NULL DEFAULT 'aprovado',
+  status VARCHAR(40) DEFAULT 'PAGAMENTO APROVADO',
+  tracking_code VARCHAR(40),
   coupon_code VARCHAR(40),
   shipping_address TEXT,
   created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP

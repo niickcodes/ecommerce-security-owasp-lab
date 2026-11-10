@@ -23,7 +23,7 @@ function parseList(value, fallback) {
 export const config = Object.freeze({
   isProduction,
   port: Number(process.env.PORT || 3001),
-  host: process.env.HOST || (isProduction ? '0.0.0.0' : '127.0.0.1'),
+  host: process.env.HOST || '0.0.0.0',
 
   // Origens autorizadas a chamar a API (CORS estrito + verificação anti-CSRF)
   allowedOrigins: parseList(process.env.ALLOWED_ORIGINS, [
@@ -62,6 +62,8 @@ export const config = Object.freeze({
   // Bloqueia troca de servidor PostgreSQL em tempo de execução por padrão (anti-SSRF)
   allowDbSwitch: process.env.ALLOW_DB_SWITCH === 'true',
 
-  // Cadastro automático de clientes de demonstração
+  // Automação periódica de demonstração a cada 5 minutos (produtos, transações e usuários)
+  autoScheduler:
+    process.env.AUTO_SCHEDULER !== 'false' && process.env.AUTO_CUSTOMERS !== 'false',
   autoCustomers: process.env.AUTO_CUSTOMERS !== 'false',
 });
