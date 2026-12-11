@@ -35,10 +35,21 @@ export default function App() {
     }
   });
 
+  const activeCustomer =
+    customer ||
+    (() => {
+      try {
+        const saved = localStorage.getItem('miau_customer');
+        return saved ? JSON.parse(saved) : null;
+      } catch {
+        return null;
+      }
+    })();
+
   const isAdmin =
-    customer?.role === 'admin' ||
-    customer?.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
-    customer?.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
+    activeCustomer?.role === 'admin' ||
+    activeCustomer?.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+    activeCustomer?.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
 
   useEffect(() => {
     const handlePopState = () => {
@@ -123,9 +134,19 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
-    showToast(
-      `Bem-vindo(a), ${savedCustomer.name.split(' ')[0]}! Sua conta está ativa 🐾`
-    );
+    const isSavedAdmin =
+      savedCustomer?.role === 'admin' ||
+      savedCustomer?.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
+      savedCustomer?.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
+
+    if (isSavedAdmin) {
+      navigate('/admin');
+      showToast('Bem-vindo(a) ao Painel de Administração! 🐾');
+    } else {
+      showToast(
+        `Bem-vindo(a), ${savedCustomer.name ? savedCustomer.name.split(' ')[0] : 'Cliente'}! Sua conta está ativa 🐾`
+      );
+    }
   };
 
   const handleCustomerLogout = () => {

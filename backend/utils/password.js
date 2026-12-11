@@ -78,8 +78,8 @@ export function encryptCpf(rawCpf) {
 // ---------------------------------------------------------------------------
 // Bloqueio progressivo de conta / IP após falhas consecutivas (Anti Brute-Force)
 // ---------------------------------------------------------------------------
-const MAX_FAILURES = 5;
-const BASE_LOCK_MS = 15 * 60 * 1000; // 15 minutos inicial
+const MAX_FAILURES = 10;
+const BASE_LOCK_MS = 60 * 1000; // 1 minuto inicial (em vez de 15 minutos que bloqueava a rede toda)
 const failures = new Map(); // key -> { count, lockedUntil, lockCount }
 
 export function isLocked(key) {
@@ -94,8 +94,8 @@ export function registerFailure(key) {
   entry.count += 1;
   if (entry.count >= MAX_FAILURES) {
     entry.lockCount += 1;
-    // Bloqueio progressivo exponencial: 15min, 30min, 60min... (máx. 24h)
-    entry.lockedUntil = Date.now() + Math.min(BASE_LOCK_MS * 2 ** (entry.lockCount - 1), 86400000);
+    // Bloqueio progressivo escalonado: 1min, 2min, 4min... (máx. 15min)
+    entry.lockedUntil = Date.now() + Math.min(BASE_LOCK_MS * 2 ** (entry.lockCount - 1), 15 * 60 * 1000);
     entry.count = 0;
   }
   failures.set(key, entry);
@@ -106,6 +106,10 @@ export function registerFailure(key) {
 
 export function clearFailures(key) {
   failures.delete(key);
+}
+
+export function clearAllFailures() {
+  failures.clear();
 }
 
 setInterval(() => {

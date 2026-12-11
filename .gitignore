@@ -20,6 +20,9 @@ backend/.env
 backend/.env.*
 !backend/.env.example
 
+# Dados locais do banco embutido PGlite (não versionar dados/binários locais)
+backend/data/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

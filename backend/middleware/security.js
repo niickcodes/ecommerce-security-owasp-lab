@@ -13,7 +13,7 @@
  */
 import helmet from 'helmet';
 import cors from 'cors';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { config } from '../config/env.js';
 
 const allowedOriginsSet = new Set(config.allowedOrigins);
@@ -22,12 +22,15 @@ export function isAllowedOrigin(origin) {
   if (!origin) return true;
   const clean = origin.trim().replace(/\/+$/, '');
   if (allowedOriginsSet.has(clean)) return true;
-  // Permite localhost / 127.0.0.1 ou IPs de rede local privada (RFC 1918) em qualquer porta em ambiente dev
+  // Permite localhost / 127.0.0.1, IPs de rede local privada (RFC 1918) ou túneis institucionais/desenvolvimento
   if (
     !config.isProduction &&
-    /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/i.test(
+    (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/i.test(
       clean
-    )
+    ) ||
+      /^https?:\/\/[a-z0-9\-.]+\.(trycloudflare\.com|loca\.lt|ifsp\.edu\.br|lhr\.life|ngrok-free\.app|ngrok\.io)(:\d+)?$/i.test(
+        clean
+      ))
   ) {
     return true;
   }
@@ -207,7 +210,7 @@ export function hppAndPrototypeGuard(req, res, next) {
 // ---------------------------------------------------------------------------
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minuto
-  limit: 120,
+  limit: 600, // Permite tráfego concorrente de múltiplos usuários na rede local e auto-refresh
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -216,19 +219,25 @@ export const apiLimiter = rateLimit({
 });
 
 export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutos
-  limit: 10,
+  windowMs: 60 * 1000, // Janela de 1 minuto
+  limit: 60, // Permite até 60 tentativas/minuto para comportar ambiente de laboratório/rede institucional
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => {
+    // Discrimina a taxa por conta + IP normalizado (IPv4/IPv6) para evitar que falhas de um usuário bloqueiem outros na mesma rede
+    const email = (req.body?.email || '').trim().toLowerCase();
+    const clientIp = ipKeyGenerator(req.ip || '127.0.0.1');
+    return email ? `${clientIp}:${email}` : clientIp;
+  },
   message: {
-    error: 'Muitas tentativas de autenticação a partir deste IP. Aguarde 15 minutos.',
+    error: 'Muitas tentativas de autenticação para esta conta. Aguarde 1 minuto.',
   },
 });
 
 export const writeLimiter = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutos
-  limit: 30,
+  limit: 120,
   standardHeaders: true,
   legacyHeaders: false,
   message: {

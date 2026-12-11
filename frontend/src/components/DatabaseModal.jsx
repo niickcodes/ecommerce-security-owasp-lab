@@ -116,6 +116,18 @@ export default function DatabaseModal({
         onProductsUpdated();
       }
     } catch (err) {
+      // Se for erro de autenticação ou token expirado/inválido, reseta o auth para mostrar tela de login
+      if (
+        err.message?.includes('401') ||
+        err.message?.includes('403') ||
+        err.message?.toLowerCase().includes('acesso negado') ||
+        err.message?.toLowerCase().includes('token')
+      ) {
+        setAuth(null);
+        try {
+          sessionStorage.removeItem('miau_admin_session_auth');
+        } catch {}
+      }
       if (!isSilent) setLoginError(err.message);
     } finally {
       if (!isSilent) setLoadingDb(false);
@@ -139,11 +151,13 @@ export default function DatabaseModal({
     e.preventDefault();
     setLoginError(null);
     setLoggingIn(true);
+    const cleanEmail = (loginEmail || '').trim().toLowerCase();
+    const cleanPassword = (loginPassword || '').trim();
     try {
-      const res = await adminLogin(loginEmail, loginPassword);
+      const res = await adminLogin(cleanEmail, cleanPassword);
       const authObj = {
         token: res.token,
-        email: res.adminEmail || loginEmail.trim(),
+        email: res.adminEmail || cleanEmail,
       };
       setLoginPassword('');
       setAuth(authObj);

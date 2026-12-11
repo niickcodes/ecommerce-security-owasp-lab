@@ -10,7 +10,7 @@ Organizado em duas pastas independentes (**`backend/`** e **`frontend/`**), dese
 
 ## 🗂️ Estrutura do Repositório
 ```text
-patas-artesanatos/
+ecommerce-security-owasp-lab/
 ├── backend/           # API Node.js + Express + PostgreSQL (Porta 3001)
 │   ├── config/        # Conexão e scripts de sementes (seed)
 │   ├── controllers/   # Regras de negócio
@@ -36,8 +36,8 @@ patas-artesanatos/
 
 1. **Clonar e instalar dependências:**
    ```bash
-   git clone https://github.com/niickcodes/patas-artesanatos.git
-   cd patas-artesanatos
+   git clone https://github.com/niickcodes/ecommerce-security-owasp-lab.git
+   cd ecommerce-security-owasp-lab
    npm install
    ```
 

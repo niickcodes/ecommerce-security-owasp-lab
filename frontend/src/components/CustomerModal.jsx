@@ -337,12 +337,14 @@ export default function CustomerModal({
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
-    const emailToSearch = loginEmailInput.trim();
+    const emailToSearch = (loginEmailInput || '').trim().toLowerCase();
+    const passwordToSubmit = (loginPasswordInput || '').trim();
+
     if (!emailToSearch || !emailToSearch.includes('@')) {
       setError('Digite o e-mail cadastrado para entrar na sua conta.');
       return;
     }
-    if (!loginPasswordInput) {
+    if (!passwordToSubmit) {
       setError('Digite sua senha cadastrada para entrar na conta.');
       return;
     }
@@ -350,7 +352,7 @@ export default function CustomerModal({
     setError(null);
     setLoading(true);
     try {
-      const data = await loginCustomer(emailToSearch, loginPasswordInput);
+      const data = await loginCustomer(emailToSearch, passwordToSubmit);
       onCustomerSaved(data.customer);
       setCustomerOrders(data.orders || []);
       setLoginPasswordInput('');
@@ -360,19 +362,16 @@ export default function CustomerModal({
         data.customer?.email?.toLowerCase() === 'admin@patasartesanatos.com' ||
         data.customer?.email?.toLowerCase() === 'nelson.alves@ifsp.edu.br';
 
+      // Fecha o modal em ambos os casos para liberar a interface
+      onClose();
+
       if (isAdmin) {
-        onClose();
         if (typeof onNavigateAdmin === 'function') {
           onNavigateAdmin();
         } else {
           window.location.pathname = '/admin';
         }
-        return;
       }
-
-      setActiveTab('overview');
-      setSuccessMsg('Login realizado com sucesso! Bem-vindo(a) à sua conta 🐾');
-      setTimeout(() => setSuccessMsg(null), 3500);
     } catch (err) {
       setError(
         err.message ||
@@ -1563,13 +1562,17 @@ export default function CustomerModal({
                     <div className="relative">
                       <Mail className="w-4 h-4 text-charcoal-light absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
-                        type="email"
+                        type="text"
+                        inputMode="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck="false"
                         required
                         maxLength={100}
                         value={loginEmailInput}
                         onChange={(e) => {
                           setError(null);
-                          setLoginEmailInput(e.target.value);
+                          setLoginEmailInput(e.target.value.trimStart());
                         }}
                         placeholder="seu.email@exemplo.com"
                         className="w-full pl-10 pr-3.5 py-3 text-xs sm:text-sm rounded-xl bg-cream-50 border border-[#E3D7C5] focus:outline-none focus:ring-2 focus:ring-pastel-peachDark text-charcoal"
